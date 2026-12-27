@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>City Drive</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b0d12;touch-action:none;
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+    font-family:system-ui,-apple-system,sans-serif;color:#fff}
+  #c{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+  [hidden]{display:none!important}
+  #ui{position:fixed;inset:0;pointer-events:none;z-index:2}
+  #steer{position:absolute;left:4vw;bottom:calc(5vh + env(safe-area-inset-bottom));display:flex;gap:12px}
+  #steer .btn{width:96px;height:118px;font-size:34px;background:rgba(255,255,255,.16)}
+  #btns{position:absolute;right:4vw;bottom:calc(5vh + env(safe-area-inset-bottom));display:grid;
+    grid-template-columns:78px 78px;gap:10px}
+  .btn{pointer-events:auto;height:78px;border-radius:20px;border:2px solid rgba(255,255,255,.3);
+    background:rgba(255,255,255,.14);color:#fff;font:700 14px system-ui;display:flex;align-items:center;justify-content:center}
+  .btn.on{background:rgba(255,255,255,.45);transform:scale(.96)}
+  #gas{grid-column:1 / 3;height:104px;background:rgba(80,200,120,.28);font-size:18px}
+  #speed{position:absolute;white-space:nowrap;top:calc(114px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+    font:700 22px system-ui;text-shadow:0 1px 4px #000}
+  #fps{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;font:11px monospace;
+    background:rgba(0,0,0,.45);padding:3px 6px;border-radius:6px;pointer-events:auto}
+  #debug{position:absolute;z-index:3;top:calc(146px + env(safe-area-inset-top));left:8px;right:8px;max-height:38vh;overflow:auto;
+    font:11px/1.35 monospace;background:rgba(0,0,0,.65);padding:6px;border-radius:8px;pointer-events:auto}
+  #debug .warn{color:#ffd166}#debug .error{color:#ff6b6b}
+  #map{position:absolute;top:calc(8px + env(safe-area-inset-top));right:8px;width:128px;height:128px;border-radius:50%;
+    background:#1b1e24;box-shadow:0 2px 10px rgba(0,0,0,.55)}
+  #menuBtn{position:absolute;top:calc(8px + env(safe-area-inset-top));right:146px;width:96px;height:44px;pointer-events:auto;
+    font:700 14px system-ui;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.3);border-radius:12px;
+    display:flex;align-items:center;justify-content:center;gap:6px}
+  #camBtn{position:absolute;top:calc(60px + env(safe-area-inset-top));right:146px;width:96px;height:44px;pointer-events:auto;
+    font:700 13px system-ui;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.3);border-radius:12px;
+    display:flex;align-items:center;justify-content:center}
+  #stoEnter{position:absolute;left:50%;transform:translateX(-50%);top:30%;pointer-events:auto;height:56px;padding:0 24px;
+    border-radius:16px;border:2px solid #21e6ff;background:rgba(0,40,55,.85);color:#fff;font:700 16px system-ui;white-space:nowrap}
+  #sto{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column}
+  #stoOrbit{flex:1;touch-action:none}
+  #stoPanel{height:48%;display:flex;flex-direction:column;background:rgba(8,10,14,.93);border-radius:18px 18px 0 0;
+    padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+  #stoPanel button{border:2px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;border-radius:12px;
+    min-height:42px;font:600 13px system-ui;padding:6px 10px}
+  #stoPanel button.sel{border-color:#21e6ff;box-shadow:0 0 8px #21e6ff}
+  #stoTabs{display:flex;gap:6px}
+  #stoTabs button{flex:1}
+  #stoBody{flex:1;overflow:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;margin:6px 0}
+  #stoBody h3{margin:10px 0 5px;font:700 12px system-ui;color:#9fb3cc;text-transform:uppercase}
+  #stoBody .chips{display:flex;flex-wrap:wrap;gap:6px}
+  #stoBody .chips button{min-width:46px}
+  #stoBody .car{display:block;width:100%;text-align:left;margin-bottom:6px}
+  #stoBody small{display:block;font:500 11px system-ui;color:#9fb3cc;margin-top:3px}
+  #menu{position:fixed;inset:0;z-index:8;background:rgba(8,10,14,.97);overflow:auto;-webkit-overflow-scrolling:touch;
+    padding:calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));box-sizing:border-box}
+  #menu[hidden]{display:none}
+  #menu h2{margin:4px 0 8px;font:700 15px system-ui;color:#9fb3cc;letter-spacing:.04em;text-transform:uppercase}
+  #menu .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:14px}
+  #menu .opt{border:2px solid rgba(255,255,255,.18);background:rgba(255,255,255,.07);color:#fff;border-radius:14px;
+    padding:10px 10px;font:600 14px system-ui;text-align:left;min-height:56px}
+  #menu .opt small{display:block;font:500 11px system-ui;color:#9fb3cc;margin-top:3px}
+  #menu .opt.sel{border-color:#4cc38a;background:rgba(76,195,138,.18)}
+  #menu .row{display:flex;gap:10px;margin-top:6px;position:sticky;bottom:0;padding:8px 0 2px;background:linear-gradient(rgba(8,10,14,0),#080a0e 30%)}
+  #menu .row button{flex:1;height:52px;border-radius:12px;border:0;font:700 16px system-ui}
+  #menuPlay{background:#4cc38a;color:#06210f}
+  #menuNames{background:#2a3140;color:#cfe3ff}
+  #ddInfo{font:500 12px system-ui;color:#9fb3cc;margin:-4px 0 12px}
+  #names{position:fixed;inset:0;z-index:9;background:#0b0d12;display:flex;flex-direction:column;gap:8px;
+    padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom))}
+  #names[hidden]{display:none}
+  #names b{font:700 15px system-ui}
+  #namesText{flex:1;width:100%;box-sizing:border-box;background:#11151c;color:#cfe3ff;border:1px solid #2a3140;
+    border-radius:8px;font:10px/1.35 monospace;padding:8px;resize:none;user-select:text;-webkit-user-select:text;touch-action:pan-y}
+  #names .row{display:flex;gap:10px}
+  #names button{flex:1;height:48px;border-radius:12px;border:0;font:700 15px system-ui;background:#4cc38a;color:#06210f}
+  #names button#namesCopy{background:#3b82f6;color:#fff}
+  #loading{position:fixed;inset:0;background:#0b0d12;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:16px;z-index:10;font:600 16px system-ui}
+  #barwrap{width:60vw;height:8px;background:#222;border-radius:4px;overflow:hidden}
+  #bar{height:100%;width:0;background:#4cc38a}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div id="fps">…</div>
+  <div id="debug" hidden></div>
+  <div id="speed">0 км/ч</div>
+  <canvas id="map"></canvas>
+  <div id="menuBtn">⚙ Меню</div>
+  <div id="camBtn">🎥</div>
+  <button id="stoEnter" hidden>🔧 Войти в СТО</button>
+  <div id="steer">
+    <div class="btn" id="left">◀</div>
+    <div class="btn" id="right">▶</div>
+  </div>
+  <div id="btns">
+    <div class="btn" id="hand">РУЧНИК</div>
+    <div class="btn" id="brake">ТОРМОЗ</div>
+    <div class="btn" id="gas">ГАЗ</div>
+  </div>
+</div>
+<div id="menu" hidden>
+  <h2>Графика</h2>
+  <div class="grid" id="gfxGrid"></div>
+  <h2>Дальность прорисовки</h2>
+  <div class="grid" id="ddGrid"></div>
+  <div id="ddInfo"></div>
+  <div class="row"><button id="menuNames">Имена моделей</button><button id="menuPlay">Играть</button></div>
+</div>
+<div id="sto" hidden>
+  <div id="stoOrbit"></div>
+  <div id="stoPanel">
+    <div id="stoTabs">
+      <button data-tab="cars">Выбор авто</button>
+      <button data-tab="look">Внешний тюнинг</button>
+      <button data-tab="stage">Стейджи</button>
+    </div>
+    <div id="stoBody"></div>
+    <button id="stoExit">Выехать из СТО</button>
+  </div>
+</div>
+<div id="names" hidden>
+  <b>Имена моделей — нажми «Скопировать» и пришли мне</b>
+  <textarea id="namesText" readonly></textarea>
+  <div class="row"><button id="namesCopy">Скопировать</button><button id="namesClose">Играть</button></div>
+</div>
+<div id="loading"><div>Загрузка…</div><div id="barwrap"><div id="bar"></div></div></div>
+<script type="module">
+  // Если какой-то модуль не найден/упал — показываем причину прямо на экране загрузки (а не вечную загрузку).
+  const show = (m) => {
+    const l = document.getElementById('loading');
+    if (l) l.innerHTML = '<div style="color:#ff6b6b;padding:20px;white-space:pre-wrap;font:13px/1.4 monospace;max-width:92vw">Ошибка запуска:\n' + m + '</div>';
+  };
+  addEventListener('error', (e) => show(e.message + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno + '\n' + ((e.error && e.error.stack) || '')));
+  addEventListener('unhandledrejection', (e) => show(String((e.reason && e.reason.message) || e.reason)));
+  import('./src/main.js').catch((e) => show(String((e && e.message) || e)));
+</script>
+</body>
+</html>
